@@ -1,0 +1,274 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0">
+<title>Simulador: Grafos, Álgebra de Boole y FSM - Sistema de Pagos</title>
+<style>
+  * { box-sizing: border-box; font-family: 'Segoe UI', Arial, sans-serif; }
+  body { margin:0; background:#0f1220; color:#e8eaf6; overflow-x:hidden; }
+  header { background:#161a30; padding:18px 24px; border-bottom:3px solid #4361ee; }
+  header h1 { margin:0; font-size:20px; color:#fff; }
+  header p { margin:4px 0 0; font-size:13px; color:#9aa0c9; }
+  .container { display:grid; grid-template-columns: 1.3fr 1fr; gap:18px; padding:20px; }
+  .panel { background:#1b2040; border-radius:12px; padding:16px 18px; box-shadow:0 4px 14px rgba(0,0,0,.35); }
+  .panel h2 { margin:0 0 10px; font-size:16px; color:#7bdff2; border-bottom:1px solid #2c3160; padding-bottom:6px;}
+  .full { grid-column: 1 / -1; }
+  button { background:#4361ee; color:#fff; border:none; padding:8px 14px; border-radius:8px; cursor:pointer; font-size:13px; margin:3px; }
+  button:hover { background:#5a75f5; }
+  button.secondary { background:#2c3160; }
+  button.danger { background:#e63946; }
+  button.success { background:#2a9d8f; }
+  #graphSvg { width:100%; height:340px; background:#12152a; border-radius:10px; }
+  .node-label { fill:#e8eaf6; font-size:12px; font-weight:600; text-anchor:middle; pointer-events:none;}
+  .edge { stroke:#3d4373; stroke-width:2; }
+  .node-circle { stroke:#4361ee; stroke-width:2; fill:#232858; transition:.25s; }
+  .node-circle.active { fill:#4361ee; filter:drop-shadow(0 0 8px #4361ee); }
+  .node-circle.done { fill:#2a9d8f; stroke:#2a9d8f; }
+  .order-track { display:flex; flex-wrap:wrap; gap:6px; margin-top:10px; min-height:30px;}
+  .order-chip { background:#2c3160; padding:4px 10px; border-radius:20px; font-size:12px; }
+  .order-chip.hi { background:#4361ee; }
+  .bool-row { display:flex; align-items:center; gap:10px; margin:8px 0; }
+  .switch { width:46px; height:24px; border-radius:14px; background:#333752; position:relative; cursor:pointer; }
+  .switch.on { background:#2a9d8f; }
+  .switch::after { content:''; position:absolute; width:20px; height:20px; border-radius:50%; background:#fff; top:2px; left:2px; transition:.2s; }
+  .switch.on::after { left:24px; }
+  .fresult { font-size:22px; font-weight:700; text-align:center; padding:10px; border-radius:8px; margin-top:10px; }
+  .fresult.approve { background:#2a9d8f33; color:#2a9d8f; }
+  .fresult.reject { background:#e6394633; color:#e63946; }
+  .fsm-states { display:flex; justify-content:space-between; margin:14px 0; flex-wrap:wrap; gap:8px;}
+  .state-box { flex:1; min-width:90px; text-align:center; padding:10px 4px; border-radius:8px; background:#232858; border:2px solid #2c3160; font-size:12px; font-weight:600; }
+  .state-box.current { border-color:#4361ee; background:#4361ee44; box-shadow:0 0 10px #4361ee; }
+  .state-box.final-ok { border-color:#2a9d8f; }
+  .state-box.final-bad { border-color:#e63946; }
+  .log { background:#12152a; border-radius:8px; padding:10px; font-size:12px; max-height:150px; overflow-y:auto; margin-top:10px; font-family:monospace; color:#9aa0c9;}
+  .log div { padding:2px 0; }
+  .kmap { display:grid; grid-template-columns: repeat(5,1fr); gap:2px; font-size:11px; margin-top:8px; text-align:center;}
+  .kmap div { background:#232858; padding:6px 2px; border-radius:4px; }
+  .kmap .head { background:#161a30; font-weight:700; }
+  .kmap .one { background:#2a9d8f; color:#fff; font-weight:700; }
+  footer { text-align:center; padding:16px; color:#555b8a; font-size:11px; }
+
+  @media (max-width: 768px) {
+    header { padding: 16px; }
+    header h1 { font-size: 18px; line-height: 1.3; }
+    header p { font-size: 12px; }
+    .container { grid-template-columns: 1fr; padding: 12px; gap: 12px; }
+    .panel { padding: 14px; }
+    .panel h2 { font-size: 15px; }
+    #graphSvg { height: 260px; }
+    button { width: calc(50% - 6px); margin: 3px 0; }
+    .fsm-states { flex-direction: column; }
+    .state-box { min-width: 0; }
+    .bool-row { flex-wrap: wrap; }
+  }
+
+  @media (max-width: 480px) {
+    header h1 { font-size: 16px; }
+    header p { font-size: 11px; }
+    button { width: 100%; }
+    #graphSvg { height: 220px; }
+    .order-chip { width: 100%; text-align: center; }
+  }
+</style>
+</head>
+<body>
+<header>
+  <h1>🏦 Simulador Integrado — Servidor de Transacciones Bancarias</h1>
+  <p>Teoría de Grafos · Álgebra de Boole · Máquinas de Estado Finito — Matemática Discreta, Universidad de Huánuco</p>
+</header>
+
+<div class="container">
+
+  <div class="panel">
+    <h2>1. Árbol Arraigado de Microservicios (Grafos)</h2>
+    <svg id="graphSvg" viewBox="0 0 800 340"></svg>
+    <div>
+      <button onclick="runTraversal('pre')">Preorden</button>
+      <button onclick="runTraversal('in')">Inorden</button>
+      <button class="success" onclick="runTraversal('post')">Postorden (seguro)</button>
+      <button class="secondary" onclick="resetGraph()">Reiniciar</button>
+    </div>
+    <div class="order-track" id="orderTrack"></div>
+    <p id="graphMsg" style="font-size:12px;color:#9aa0c9;"></p>
+  </div>
+
+  <div class="panel">
+    <h2>2. Motor de Autorización (Álgebra de Boole)</h2>
+    <div class="bool-row"><div class="switch" id="swA" onclick="toggleSwitch('A')"></div> A: Fondos suficientes</div>
+    <div class="bool-row"><div class="switch" id="swB" onclick="toggleSwitch('B')"></div> B: Token válido</div>
+    <div class="bool-row"><div class="switch" id="swC" onclick="toggleSwitch('C')"></div> C: Cuenta no bloqueada</div>
+    <div id="fResult" class="fresult reject">F = 0 → TRANSACCIÓN RECHAZADA</div>
+    <p style="font-size:12px;color:#9aa0c9;margin-top:8px;">F(A,B,C) = A · B · C (única forma canónica, sin simplificación posible)</p>
+    <div class="kmap" id="kmap"></div>
+  </div>
+
+  <div class="panel full">
+    <h2>3. Ciclo de Vida Transaccional (Máquina de Estado Finito)</h2>
+    <div class="fsm-states" id="fsmStates"></div>
+    <div>
+      <button onclick="fsmEvent('enviar')">Enviar pago</button>
+      <button onclick="fsmEvent('validar')">Evaluar autorización (usa panel Boole)</button>
+      <button class="success" onclick="fsmEvent('conciliar')">Conciliar</button>
+      <button class="danger" onclick="fsmEvent('error_red')">Simular falla de red</button>
+      <button class="secondary" onclick="fsmReset()">Reiniciar FSM</button>
+    </div>
+    <div class="log" id="fsmLog"></div>
+  </div>
+
+</div>
+<footer>Simulador educativo — Tarea Académica Nº4, Matemática Discreta 2026</footer>
+
+<script>
+const nodes = {
+  v0:{x:400,y:40, label:'SC'}, v1:{x:200,y:150,label:'MA'}, v2:{x:600,y:150,label:'MP'},
+  v3:{x:100,y:280,label:'UC'}, v4:{x:300,y:280,label:'SB'}, v5:{x:500,y:280,label:'HT'}, v6:{x:700,y:280,label:'P'}
+};
+const fullNames = {v0:'Servidor Central',v1:'Autenticación',v2:'Procesamiento Pagos',v3:'BD Usuarios',v4:'BD Saldos',v5:'BD Historial',v6:'Pasarela Interbancaria'};
+const edges = [['v0','v1'],['v0','v2'],['v1','v3'],['v1','v4'],['v2','v5'],['v2','v6']];
+const orders = {
+  pre:  ['v0','v1','v3','v4','v2','v5','v6'],
+  in:   ['v3','v1','v4','v0','v5','v2','v6'],
+  post: ['v3','v4','v1','v5','v6','v2','v0']
+};
+const svg = document.getElementById('graphSvg');
+function drawGraph(){
+  svg.innerHTML='';
+  edges.forEach(([a,b])=>{
+    const n1=nodes[a], n2=nodes[b];
+    const line=document.createElementNS('http://www.w3.org/2000/svg','line');
+    line.setAttribute('x1',n1.x); line.setAttribute('y1',n1.y);
+    line.setAttribute('x2',n2.x); line.setAttribute('y2',n2.y);
+    line.setAttribute('class','edge');
+    svg.appendChild(line);
+  });
+  Object.entries(nodes).forEach(([id,n])=>{
+    const c=document.createElementNS('http://www.w3.org/2000/svg','circle');
+    c.setAttribute('cx',n.x); c.setAttribute('cy',n.y); c.setAttribute('r',26);
+    c.setAttribute('class','node-circle'); c.setAttribute('id','circ_'+id);
+    svg.appendChild(c);
+    const t=document.createElementNS('http://www.w3.org/2000/svg','text');
+    t.setAttribute('x',n.x); t.setAttribute('y',n.y+4); t.setAttribute('class','node-label');
+    t.textContent = n.label;
+    svg.appendChild(t);
+  });
+}
+drawGraph();
+let traversalTimer = null;
+function resetGraph(){
+  if(traversalTimer) clearInterval(traversalTimer);
+  Object.keys(nodes).forEach(id=>{
+    document.getElementById('circ_'+id).setAttribute('class','node-circle');
+  });
+  document.getElementById('orderTrack').innerHTML='';
+  document.getElementById('graphMsg').textContent='';
+}
+function runTraversal(type){
+  resetGraph();
+  const seq = orders[type];
+  const track = document.getElementById('orderTrack');
+  let i=0;
+  const msg = document.getElementById('graphMsg');
+  if(type==='post'){ msg.textContent='✅ Postorden: único recorrido seguro (bottom-up) para evitar duplicidad de transacciones.'; }
+  else { msg.textContent='⚠️ Este orden no garantiza confirmación previa de las bases de datos — riesgo de condición de carrera.'; }
+  traversalTimer = setInterval(()=>{
+    if(i>0) document.getElementById('circ_'+seq[i-1]).setAttribute('class','node-circle done');
+    if(i>=seq.length){ clearInterval(traversalTimer); return; }
+    const id = seq[i];
+    document.getElementById('circ_'+id).setAttribute('class','node-circle active');
+    const chip = document.createElement('div');
+    chip.className='order-chip hi';
+    chip.textContent = (i+1)+'. '+fullNames[id];
+    track.appendChild(chip);
+    i++;
+  }, 550);
+}
+
+let bool = {A:false,B:false,C:false};
+function toggleSwitch(v){
+  bool[v] = !bool[v];
+  document.getElementById('sw'+v).classList.toggle('on', bool[v]);
+  evalBool();
+}
+function evalBool(){
+  const F = bool.A && bool.B && bool.C;
+  const el = document.getElementById('fResult');
+  el.textContent = 'F = '+(F?1:0)+(F?' → TRANSACCIÓN APROBADA':' → TRANSACCIÓN RECHAZADA');
+  el.className = 'fresult '+(F?'approve':'reject');
+  buildKmap();
+  return F;
+}
+function buildKmap(){
+  const km = document.getElementById('kmap');
+  km.innerHTML='';
+  const headers = ['A\\BC','00','01','11','10'];
+  headers.forEach(h=>{ const d=document.createElement('div'); d.className='head'; d.textContent=h; km.appendChild(d); });
+  const rows = [['0',[0,0,0,0]],['1',[0,0,1,0]]];
+  rows.forEach(([label,vals])=>{
+    const l=document.createElement('div'); l.className='head'; l.textContent=label; km.appendChild(l);
+    vals.forEach(v=>{ const d=document.createElement('div'); d.className = v? 'one':''; d.textContent=v; km.appendChild(d); });
+  });
+}
+buildKmap();
+
+const states = ['Creada','Validando','Aprobada','Rechazada','Conciliada'];
+let currentState = 'Creada';
+const transitions = {
+  'Creada':{ 'enviar':'Validando' },
+  'Validando':{ 'validar_ok':'Aprobada', 'validar_fail':'Rechazada', 'error_red':'Rechazada' },
+  'Aprobada':{ 'conciliar':'Conciliada' },
+  'Rechazada':{},
+  'Conciliada':{}
+};
+function renderFSM(){
+  const box = document.getElementById('fsmStates');
+  box.innerHTML='';
+  states.forEach(s=>{
+    const d = document.createElement('div');
+    d.className='state-box'+(s===currentState?' current':'')+(s==='Conciliada'?' final-ok':'')+(s==='Rechazada'?' final-bad':'');
+    d.textContent = s;
+    box.appendChild(d);
+  });
+}
+function logFSM(msg, ok=true){
+  const log = document.getElementById('fsmLog');
+  const d = document.createElement('div');
+  d.style.color = ok? '#7bdff2':'#e63946';
+  d.textContent = '['+new Date().toLocaleTimeString()+'] '+msg;
+  log.prepend(d);
+}
+function fsmEvent(evt){
+  if(evt==='validar'){
+    if(currentState!=='Validando'){
+      logFSM('❌ Transición ilegal: no se puede evaluar autorización en estado "'+currentState+'".', false);
+      return;
+    }
+    const F = evalBool();
+    const target = F? 'validar_ok':'validar_fail';
+    const next = transitions['Validando'][target];
+    currentState = next;
+    logFSM('Evento "evaluar" con F='+(F?1:0)+' → nuevo estado: '+next, true);
+    renderFSM();
+    return;
+  }
+  const map = transitions[currentState];
+  if(!map || !map[evt]){
+    logFSM('❌ Transición ilegal: el evento "'+evt+'" no es válido desde el estado "'+currentState+'".', false);
+    return;
+  }
+  const prev = currentState;
+  currentState = map[evt];
+  logFSM('Evento "'+evt+'": '+prev+' → '+currentState, true);
+  renderFSM();
+}
+function fsmReset(){
+  currentState='Creada';
+  document.getElementById('fsmLog').innerHTML='';
+  renderFSM();
+  logFSM('FSM reiniciada al estado inicial "Creada".');
+}
+renderFSM();
+logFSM('Sistema listo. Estado inicial: Creada.');
+</script>
+</body>
+</html>
